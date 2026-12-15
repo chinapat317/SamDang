@@ -167,7 +167,7 @@ func AddGroupMember(event *linebot.Event,
 	err = dbmanage.AddUser(db, uid, name, pic, db_hmac)
 	if err != nil {
 		log.Printf("AddUser error: %s", err)
-		err_mes := fmt.Sprintf("ไม่สามารถเพิ่มผู้ใช้ในระบบได้ เนื่องจาก sql error กรุณาลองอีกครั้งหรือแจ้งผู้พัฒนา", event.Source.UserID)
+		err_mes := "ไม่สามารถเพิ่มผู้ใช้ในระบบได้ เนื่องจาก sql error กรุณาลองอีกครั้งหรือแจ้งผู้พัฒนา"
 		_, _ = bot.ReplyMessage(
 			event.ReplyToken,
 			linebot.NewTextMessage(err_mes),
@@ -288,7 +288,7 @@ func SendDailyGroupInProgressTasks(db *sql.DB, bot *linebot.Client) {
 		log.Printf("GetJoinedGroups error: %s", err)
 		return
 	}
-	log.Printf("Sending daily group task lists to %d groups", groups)
+	log.Printf("Sending daily group task lists to %d groups", len(groups))
 	for _, group := range groups {
 		message, err := BuildGroupInProgressTaskMessage(db, group.LineGroupID)
 		if err != nil {

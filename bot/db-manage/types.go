@@ -10,6 +10,13 @@ type GroupInfo struct {
 	LineGroupName string
 }
 
+type BOQTask struct {
+	TaskName string `json:"task_name"`
+	Section  string `json:"section"`
+	Room     string `json:"room"`
+	Status   string `json:"status"`
+}
+
 type GroupTask struct {
 	Title          string
 	Status         string

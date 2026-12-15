@@ -117,6 +117,8 @@ Create a root `.env` file. Do not commit real credentials.
 LINE_CHANNEL_SECRET=your-messaging-api-channel-secret
 LINE_CHANNEL_ACCESS_TOKEN=your-messaging-api-channel-access-token
 LINE_USER_HMAC_KEY=generate-a-long-random-secret
+# Optional. Leave empty to disable BOQ uploads.
+SAMDANG_KEY=
 
 POSTGRES_USER=samdang
 POSTGRES_PASSWORD=replace-with-a-strong-password
@@ -162,6 +164,7 @@ The PostgreSQL container runs the scripts in `db/init/` only when it initializes
 1. `01-create-db.sql`
 2. `02-schema.sql`
 3. `03-trigger.sql`
+4. `04-boq-tasks.sql`
 
 After deployment, configure LINE Developers with URLs matching your domain:
 
@@ -169,6 +172,53 @@ After deployment, configure LINE Developers with URLs matching your domain:
 - LIFF endpoint: `https://example.com/front/`
 
 Keep the frontend route under `/front/`; nginx uses that prefix as a mount point.
+
+## BOQ Excel Connector
+
+For an existing PostgreSQL volume, apply the new table once from the repository root
+before deploying the updated bot. The DB container mounts `db/init/` from the host.
+
+```bash
+docker compose -f db/docker-compose.db.yml exec db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/04-boq-tasks.sql'
+```
+
+Set `SAMDANG_KEY` in the root `.env` to a new random secret and restart the updated bot.
+Use the same secret in the `.env` beside `SamDangBOQ.exe` and replace the example domain.
+
+```dotenv
+upload_url=https://example.com/bot/api/boq
+samdang_key=replace-with-the-same-secret
+```
+
+The connector sends `POST` with `Authorization: Bearer <samdang_key>` and UTF-8
+`application/json` up to 1 MiB. For direct local testing use `http://localhost:8080/api/boq`.
+The public nginx route strips the `/bot/` prefix.
+
+Each `sectionN.room.roomN.task.taskN` creates one row in `boq_tasks`. PostgreSQL
+generates `task_id`. The connector's `task_name`, `section_name`, `room_name` and
+`status` populate `task_name`, `section`, `room` and `status` respectively.
+Numbering starts at 1 within each collection. The bot validates the entire file
+before inserting all rows in one statement. Repeating an upload adds another
+copy. BOQ rows are separate from LINE tasks and do not trigger notifications.
+
+Success returns HTTP 201 with the row count, for example `{"inserted":467}`.
+Errors include 400 for invalid data, 401 for invalid credentials, 413 for an
+oversized upload, 415 for the wrong content type, 500 for a database error,
+and 503 when `SAMDANG_KEY` is unset.
+
+### Test a BOQ upload with PostgreSQL
+
+Run this from the SamDang repository root with Docker running and the connector's
+Python virtual environment installed at `../../samdang_boq_excel_connector/.venv`.
+
+```bash
+go -C bot test -tags=integration -run TestBOQPostgres -count=1 -v .
+```
+
+The test creates a temporary PostgreSQL 16 container on a random loopback port,
+applies the BOQ migration, sends the connector's example workbook through the
+HTTP endpoint and compares all five columns for every row. It removes its own
+container on completion and does not use the application database or secrets.
 
 ## Local development
 

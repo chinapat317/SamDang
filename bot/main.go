@@ -9,11 +9,18 @@ import (
 	"time"
 
 	botbackend "github.com/chinapat317/SamDang/bot-backend"
+	dbmanage "github.com/chinapat317/SamDang/db-manage"
 	"github.com/gin-gonic/gin"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/joho/godotenv"
 	"github.com/line/line-bot-sdk-go/v7/linebot"
 )
+
+func registerBOQRoute(router *gin.Engine, db *sql.DB, key string) {
+	router.POST("/api/boq", botbackend.UploadBOQ(key, func(ctx context.Context, tasks []dbmanage.BOQTask) error {
+		return dbmanage.InsertBOQTasks(ctx, db, tasks)
+	}))
+}
 
 func main() {
 	_ = godotenv.Load("../.env")
@@ -57,6 +64,8 @@ func main() {
 	router.GET("/", func(c *gin.Context) {
 		c.String(http.StatusOK, "Services running")
 	})
+
+	registerBOQRoute(router, db, os.Getenv("SAMDANG_KEY"))
 
 	//Post api from linebot
 	router.POST("/callback", func(c *gin.Context) {
